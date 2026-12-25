@@ -13,6 +13,9 @@ suivants. Ils restent sous leur propre licence.
 | **PyInstaller** 6.22 (chargeur) | fabrication de l'exe | GPL v2 avec exception pour le chargeur (sans effet sur la licence de 36Frame) | https://pyinstaller.org |
 | **Inno Setup** | installateur Windows | licence Inno Setup | https://jrsoftware.org/isinfo.php |
 
+Non inclus, seulement appelés sur l'ordinateur : **libarchive** (CBR, CB7, CBT ; licence BSD, fournie par Windows
+ou par la distribution Linux) et le moteur PDF de Windows.
+
 ## Qt et PySide6 (LGPL v3)
 
 Qt et PySide6 sont utilisés sans modification, sous forme de **bibliothèques séparées** (fichiers

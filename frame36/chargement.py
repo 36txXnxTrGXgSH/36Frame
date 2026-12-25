@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 from collections import OrderedDict
@@ -11,6 +12,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal
 from PySide6.QtGui import QImage, QImageIOHandler, QImageReader
 
+from . import livres
 from .config import dossier_cache
 
 # Plafond mémoire par image : 2 Go (≈ 500 mégapixels). Le défaut de Qt (256 Mo) refuserait une
@@ -64,8 +66,18 @@ def budget_images() -> int:
     return max(150 * 1024 ** 2, min(400 * 1024 ** 2, ram_totale() // 33))
 
 
+def _lecteur(chemin: str) -> QImageReader | None:
+    """Lecteur d'une image sur le disque ou d'une page de livre. None : page dessinée (PDF, texte) ou illisible."""
+    if livres.est_page(chemin):
+        donnees = livres.octets_page(chemin)
+        return livres._lecteur(donnees, chemin) if donnees else None
+    lecteur = QImageReader(chemin)
+    lecteur.setAutoTransform(True)       # orientation EXIF des photos de téléphone
+    return lecteur
+
+
 def octets_estimes(chemin: str) -> int:
-    t = QImageReader(chemin).size()
+    t = livres.taille_page(chemin) if livres.est_page(chemin) else QImageReader(chemin).size()
     return t.width() * t.height() * 4 if t.isValid() else 0
 
 
@@ -141,11 +153,20 @@ def lister_arborescence(racine: str, progression=None) -> list[str]:
 
 
 def est_anime(chemin: str) -> bool:
-    lecteur = QImageReader(chemin)
+    if livres.est_page(chemin):
+        if not chemin.lower().endswith((".gif", ".webp")) or not livres.page_prete(chemin):
+            return False
+        lecteur = _lecteur(chemin)
+        if lecteur is None:
+            return False
+    else:
+        lecteur = QImageReader(chemin)
     return lecteur.supportsAnimation() and lecteur.imageCount() != 1
 
 
 def dimensions(chemin: str) -> QSize:
+    if livres.est_page(chemin):
+        return livres.taille_page(chemin)
     lecteur = QImageReader(chemin)
     lecteur.setAutoTransform(True)
     taille = lecteur.size()
@@ -158,8 +179,14 @@ def _pillow(chemin: str, maxi: int | None = None) -> QImage:
     pil = _pil()
     if pil is None:
         return QImage()
+    source = chemin
+    if livres.est_page(chemin):
+        donnees = livres.octets_page(chemin)
+        if not donnees:
+            return QImage()
+        source = io.BytesIO(donnees)
     try:
-        with pil.open(chemin) as im:
+        with pil.open(source) as im:
             if maxi:
                 im.draft("RGB", (maxi, maxi))
                 im.thumbnail((maxi, maxi))
@@ -173,9 +200,8 @@ def _pillow(chemin: str, maxi: int | None = None) -> QImage:
 
 
 def charger_image(chemin: str) -> QImage:
-    lecteur = QImageReader(chemin)
-    lecteur.setAutoTransform(True)       # orientation EXIF des photos de téléphone
-    image = lecteur.read()
+    lecteur = _lecteur(chemin)
+    image = lecteur.read() if lecteur is not None else livres.rendre_page(chemin, None)
     if image.isNull():
         image = _pillow(chemin)
     if image.isNull():
@@ -186,8 +212,9 @@ def charger_image(chemin: str) -> QImage:
 def charger_apercu(chemin: str, hauteur: int) -> QImage:
     """Image réduite à « hauteur » pixels (Mosaïque Dossier). Les JPEG sont décodés
     directement à cette taille, ce qui est bien plus rapide qu'un décodage complet."""
-    lecteur = QImageReader(chemin)
-    lecteur.setAutoTransform(True)
+    lecteur = _lecteur(chemin)
+    if lecteur is None:
+        return livres.rendre_page(chemin, hauteur)
     taille = lecteur.size()             # taille avant la rotation EXIF éventuelle
     if taille.isValid():
         tourne = bool(lecteur.transformation() & QImageIOHandler.Transformation.TransformationRotate90)
@@ -212,7 +239,7 @@ TAILLE_MINIATURE = 128
 
 def _fichier_cache(chemin: str) -> Path | None:
     try:
-        st = os.stat(chemin)
+        st = os.stat(livres.fichier_reel(chemin))
     except OSError:
         return None
     cle = f"{os.path.normcase(os.path.abspath(chemin))}|{st.st_size}|{st.st_mtime_ns}"
@@ -226,13 +253,16 @@ def charger_miniature(chemin: str) -> QImage:
         if not image.isNull():
             return image
 
-    lecteur = QImageReader(chemin)
-    lecteur.setAutoTransform(True)
-    taille = lecteur.size()
-    if taille.isValid() and max(taille.width(), taille.height()) > TAILLE_MINIATURE:
-        # Les JPEG sont décodés directement à petite taille : très rapide.
-        lecteur.setScaledSize(taille.scaled(TAILLE_MINIATURE, TAILLE_MINIATURE, Qt.AspectRatioMode.KeepAspectRatio))
-    image = lecteur.read()
+    lecteur = _lecteur(chemin)
+    if lecteur is None:
+        image = livres.rendre_page(chemin, TAILLE_MINIATURE * 2)      # réduite ensuite : texte plus lisible
+    else:
+        taille = lecteur.size()
+        if taille.isValid() and max(taille.width(), taille.height()) > TAILLE_MINIATURE:
+            # Les JPEG sont décodés directement à petite taille : très rapide.
+            lecteur.setScaledSize(taille.scaled(TAILLE_MINIATURE, TAILLE_MINIATURE,
+                                                Qt.AspectRatioMode.KeepAspectRatio))
+        image = lecteur.read()
     if image.isNull():
         image = _pillow(chemin, TAILLE_MINIATURE)
     if image.isNull():

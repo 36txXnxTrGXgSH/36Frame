@@ -89,7 +89,7 @@ def principal() -> int:
         gestion.ouvrir_chemins(chemins)
     else:
         fenetre = gestion.nouvelle_fenetre()
-        fenetre.vue.vider("Glissez une image ou un dossier ici.\nCtrl+O : une image   •   Ctrl+Maj+O : un dossier")
+        fenetre.vue.vider("Glissez une image, un livre ou un dossier ici.\nCtrl+O : une image ou un livre   •   Ctrl+Maj+O : un dossier")
         QTimer.singleShot(150, fenetre.dialogue_demarrage)
     code = app.exec()
     verrou.unlock()

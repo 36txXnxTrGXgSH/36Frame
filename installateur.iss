@@ -144,6 +144,25 @@ Root: HKA; Subkey: "Software\36Frame\Capabilities\FileAssociations"; ValueType: 
 Root: HKA; Subkey: "Software\Classes\.svg\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".svg"; ValueData: ""
 Root: HKA; Subkey: "Software\36Frame\Capabilities\FileAssociations"; ValueType: string; ValueName: ".svg"; ValueData: "36Frame.Image"
+Root: HKA; Subkey: "Software\Classes\.cbz\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".cbz"; ValueData: ""
+Root: HKA; Subkey: "Software\36Frame\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cbz"; ValueData: "36Frame.Image"
+Root: HKA; Subkey: "Software\Classes\.cbr\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".cbr"; ValueData: ""
+Root: HKA; Subkey: "Software\36Frame\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cbr"; ValueData: "36Frame.Image"
+Root: HKA; Subkey: "Software\Classes\.cb7\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".cb7"; ValueData: ""
+Root: HKA; Subkey: "Software\36Frame\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cb7"; ValueData: "36Frame.Image"
+Root: HKA; Subkey: "Software\Classes\.cbt\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".cbt"; ValueData: ""
+Root: HKA; Subkey: "Software\36Frame\Capabilities\FileAssociations"; ValueType: string; ValueName: ".cbt"; ValueData: "36Frame.Image"
+; EPUB, FB2, PDF : proposes dans « Ouvrir avec » seulement. Pas dans FileAssociations : « Definir par defaut » les prendrait au lecteur habituel
+Root: HKA; Subkey: "Software\Classes\.epub\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".epub"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\.fb2\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".fb2"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "36Frame.Image"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\36Frame.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""
 
 [Run]
 Filename: "ms-settings:defaultapps?registeredAppUser=36Frame"; Description: "Choisir 36Frame comme visionneuse par defaut (Parametres Windows)"; Flags: shellexec postinstall skipifsilent nowait

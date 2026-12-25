@@ -15,13 +15,14 @@ from collections import OrderedDict
 
 from PySide6.QtCore import (QBuffer, QElapsedTimer, QIODevice, QObject, QPoint, QPointF, QRectF, QRunnable, Qt,
                             QThreadPool, QTimer, Signal)
-from PySide6.QtGui import (QColor, QFont, QGuiApplication, QImage, QImageReader, QKeySequence, QPainter, QPen,
+from PySide6.QtGui import (QColor, QFont, QGuiApplication, QImage, QKeySequence, QPainter, QPen,
                            QShortcut)
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolTip, QWidget
 
 from . import actions, veille
 from .barre import Bouton, _Panneau
-from .chargement import charger_apercu, dimensions, est_anime
+from .chargement import _lecteur, charger_apercu, dimensions, est_anime
+from .livres import est_page, exporter, fichier_reel, nom_affiche
 from .vue import SuiviPincement, est_tactile, sens_balayage
 
 PALIERS = (160, 240, 320, 400, 480, 640, 800, 960, 1280, 1600, 1920, 2560)   # hauteurs de décodage
@@ -74,7 +75,9 @@ def decoder_animation(chemin: str, hauteur: int, continuer) -> list:
     compressée en JPEG (≈ 25 Ko au lieu de 400 Ko) : la relire coûte ~1 ms, alors que
     re-décoder un WebP animé coûte ~13 ms par image. Les animations avec transparence
     restent non compressées pour ne pas perdre l'alpha."""
-    lecteur = QImageReader(chemin)
+    lecteur = _lecteur(chemin)
+    if lecteur is None:
+        return []
     images, transparente = [], None
     while len(images) < IMAGES_MAX:
         im = lecteur.read()
@@ -825,14 +828,16 @@ class MosaiqueDossier(QWidget):
         m = QMenu(self)
         if i >= 0:
             chemin = self.chemins[i]
-            m.addAction(os.path.basename(chemin)).setEnabled(False)
+            m.addAction(nom_affiche(chemin)).setEnabled(False)
             m.addSeparator()
             m.addAction("Ouvrir dans la liseuse", lambda: (self.image_choisie.emit(chemin), self.close()))
             m.addAction("Ouvrir dans une nouvelle fenêtre", lambda: self.image_nouvelle_fenetre.emit(chemin))
-            m.addAction("Afficher dans le dossier", lambda: actions.afficher_dans_dossier(chemin))
-            m.addAction("Copier le fichier", lambda: actions.copier_fichier(chemin))
+            m.addAction("Afficher dans le dossier",
+                        lambda: actions.afficher_dans_dossier(fichier_reel(chemin)))
+            m.addAction("Copier le fichier", lambda: self._copier(chemin))
             m.addSeparator()
-            m.addAction("Supprimer (mettre à la corbeille)\tSuppr", lambda: self.supprimer(i))
+            m.addAction("Supprimer (mettre à la corbeille)\tSuppr", lambda: self.supprimer(i)) \
+                .setEnabled(not est_page(chemin))
             m.addSeparator()
         m.addAction(("Arrêter le panorama" if self._panorama_actif else "Panorama (défilement automatique)")
                     + "\tEspace", self.basculer_panorama)
@@ -854,6 +859,12 @@ class MosaiqueDossier(QWidget):
         if ancre >= 0:
             self.aller_a(self.rangees[self._rangee_de(ancre)][0] - MARGE_BOUT, anime=False)
         self.update()
+
+    def _copier(self, chemin: str):
+        try:
+            actions.copier_fichier(exporter(chemin))
+        except OSError:                 # page de livre illisible
+            pass
 
     def supprimer(self, i: int):
         if 0 <= i < len(self.chemins):

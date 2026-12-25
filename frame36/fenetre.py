@@ -6,12 +6,14 @@ import copy
 import math
 import os
 import sys
+import threading
 
-from PySide6.QtCore import QElapsedTimer, QEvent, QFile, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer
+from PySide6.QtCore import (QElapsedTimer, QEvent, QFile, QPoint, QPointF, QRect, QRectF, QSize, Qt,
+                            QThread, QTimer, Signal)
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QImage, QKeySequence, QMovie, QShortcut
 from PySide6.QtWidgets import QApplication, QCheckBox, QFileDialog, QLabel, QMenu, QMessageBox, QWidget
 
-from . import NOM_APPLI, __version__, actions, veille
+from . import NOM_APPLI, __version__, actions, livres, veille
 from .barre import BarreOutils, BoutonsFenetre
 from .chargement import (EXTENSIONS, ChargeurImages, ChargeurMiniatures, dimensions, est_anime,
                          est_image, lister_arborescence, lister_dossier, octets_estimes)
@@ -37,7 +39,19 @@ QToolTip { background: #262626; color: #eeeeee; border: 1px solid #555; padding:
 """
 
 
+
+def _filtres() -> str:
+    images = " ".join("*" + e for e in sorted(EXTENSIONS))
+    pages = " ".join("*" + e for e in sorted(livres.EXTENSIONS_LIVRES | livres.ARCHIVES))
+    return f"Images et livres ({images} {pages});;Images ({images});;Livres et BD ({pages});;Tous les fichiers (*)"
+
+
+FILTRES = _filtres()
+
+
 class Liseuse(QWidget):
+    _livre_pret = Signal(int, str, object)      # demande, page voulue, Livre ou message d'erreur
+
     def __init__(self, config: Configuration, gestion=None):
         super().__init__(None, Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
         self.config = config
@@ -56,6 +70,11 @@ class Liseuse(QWidget):
         self.racines: list[str] = []    # dossiers ouverts avec leurs sous-dossiers
         self.multi = False              # plusieurs fenêtres ouvertes
         self.rotations: dict[str, int] = {}
+        self.livre: livres.Livre | None = None      # livre ouvert (BD, PDF, EPUB…) : ses pages sont self.chemins
+        self._demande_livre = 0
+        self._mosaique_attendue = False
+        self._taille_connue = True
+        self._livre_pret.connect(self._livre_ouvert)
         self.film: QMovie | None = None
         self._premiere_image_film = True
         self.plein_ecran = False
@@ -156,7 +175,7 @@ class Liseuse(QWidget):
         r("Ctrl+Shift+P", lambda: self.imprimer(apercu=True))
         r("Ctrl+O", self.dialogue_ouvrir)
         r("Ctrl+Shift+O", self.dialogue_dossier)
-        r("Ctrl+E", lambda: self._chemin() and actions.afficher_dans_dossier(self._chemin()))
+        r("Ctrl+E", self._afficher_dans_dossier)
         r("Ctrl+Q", self.tout_fermer)
         r("Ctrl+W", self.close)
         r("Ctrl+N", lambda: self.nouvelle_fenetre(self._chemin()))
@@ -569,6 +588,9 @@ class Liseuse(QWidget):
         if os.path.isdir(chemin):
             self.ouvrir_dossier(chemin)
             return
+        if livres.est_livre(chemin) or livres.est_page(chemin):
+            self._ouvrir_livre(chemin)
+            return
         liste = lister_dossier(os.path.dirname(chemin))
         if chemin not in liste:      # extension inconnue mais lisible ? on tente quand même
             liste.append(chemin)
@@ -576,6 +598,45 @@ class Liseuse(QWidget):
         self.collection = ""
         self.racines = []
         self._definir_liste(liste, liste.index(chemin))
+
+    def _ouvrir_livre(self, chemin: str):
+        """Livre (ou page d'un livre) : ouvert en arrière-plan, la fenêtre reste utilisable."""
+        fichier = livres.fichier_reel(chemin)
+        self.config.dernier_dossier = os.path.dirname(fichier)
+        self._demande_livre += 1
+        demande = self._demande_livre
+        if self.vue.image is None:
+            self.vue.vider(f"Ouverture de « {os.path.basename(fichier)} »…")
+        else:
+            self.notifier(f"Ouverture de « {os.path.basename(fichier)} »…", 60000)
+
+        def travail():
+            try:
+                resultat = livres.ouvrir(fichier)
+            except livres.ErreurLivre as e:
+                resultat = str(e)
+            try:
+                self._livre_pret.emit(demande, chemin, resultat)
+            except RuntimeError:                # fenêtre fermée entre-temps
+                pass
+
+        threading.Thread(target=travail, name="36Frame-ouverture", daemon=True).start()
+
+    def _livre_ouvert(self, demande: int, chemin: str, resultat):
+        if demande != self._demande_livre:      # autre chose a été ouvert entre-temps
+            return
+        self.toast.hide()
+        nom = os.path.basename(livres.fichier_reel(chemin))
+        if isinstance(resultat, str):
+            if self.vue.image is None:
+                self.vue.vider(f"Impossible d'ouvrir « {nom} ».\n{resultat}")
+            else:
+                self.notifier(f"Impossible d'ouvrir « {nom} ».\n{resultat}", 5000)
+            return
+        pages = resultat.pages()
+        self.collection, self.racines = "", []
+        self._definir_liste(pages, pages.index(chemin) if chemin in pages else 0, resultat)
+        self.notifier(f"{nom} : {len(pages)} page(s)", 2500)
 
     def ouvrir_dossier(self, dossier: str):
         """Toutes les images du dossier et de ses sous-dossiers."""
@@ -671,7 +732,7 @@ class Liseuse(QWidget):
             self.dialogue_dossier()
     def ouvrir_favoris(self, depart: str | None = None, dossier: str | None = None):
         """dossier None = « Favoris » ; sinon un dossier de favoris créé par l'utilisateur."""
-        liste = [f for f in self.config.liste_favoris(dossier) if os.path.isfile(f)]
+        liste = [f for f in self.config.liste_favoris(dossier) if livres.existe(f)]
         if not liste:
             self.notifier("Ce dossier de favoris est vide." if dossier else
                           "Aucun favori pour l'instant : ★ sur une image pour l'ajouter.")
@@ -680,17 +741,19 @@ class Liseuse(QWidget):
         self.racines = []
         self._definir_liste(liste, liste.index(depart) if depart in liste else 0)
 
-    def _definir_liste(self, liste: list[str], index: int):
+    def _definir_liste(self, liste: list[str], index: int, livre: livres.Livre | None = None):
+        self._demande_livre += 1                # une ouverture encore en cours n'a plus d'objet
+        if livre is not self.livre:
+            self.livre = livre
+            livres.liberer()
         self.chemins = liste
         self.index = index
         self.barre.bande.definir(self.chemins, index)
         self.afficher()
 
     def dialogue_ouvrir(self):
-        motifs = " ".join("*" + e for e in sorted(EXTENSIONS))
         depart = os.path.dirname(self._chemin()) if self._chemin() else self.config.dernier_dossier
-        chemin, _ = QFileDialog.getOpenFileName(self, "Ouvrir une image", depart,
-                                                f"Images ({motifs});;Tous les fichiers (*)")
+        chemin, _ = QFileDialog.getOpenFileName(self, "Ouvrir une image ou un livre", depart, FILTRES)
         if chemin:
             self.ouvrir(chemin)
 
@@ -730,7 +793,8 @@ class Liseuse(QWidget):
         self.barre.bande.aller(self.index)
         rotation = self.rotations.get(chemin, 0)
         taille = dimensions(chemin)
-        nom = os.path.basename(chemin)
+        self._taille_connue = taille.isValid()      # page de livre pas encore déballée : la fenêtre s'adaptera après
+        nom = livres.nom_affiche(chemin)
         details = f"{taille.width()} x {taille.height()}" if taille.isValid() else ""
         rang = f"{self.index + 1} / {len(self.chemins)}"
         if self.racines:     # sous-dossiers : on montre où se trouve l'image
@@ -779,14 +843,24 @@ class Liseuse(QWidget):
         if chemin != self._chemin() or self.film is not None:
             return
         if image.isNull():
-            self.vue.vider(f"Impossible de lire « {os.path.basename(chemin)} ».")
+            self.vue.vider(f"Impossible de lire « {livres.nom_affiche(chemin)} ».")
             return
+        if not self._taille_connue:             # page qui n'était pas encore déballée : on la connaît maintenant
+            self.afficher()
+            if self._taille_connue:
+                return
         self.vue.definir_image(image, nouvelle=True, rotation=self.rotations.get(chemin, 0))
         self._maj_recadrer()
 
     # ---------------------------------------------------------------- animations
     def _lancer_film(self, chemin: str, rotation: int):
-        film = QMovie(chemin, parent=self)
+        film = QMovie(self)
+        donnees = livres.octets_page(chemin) if livres.est_page(chemin) else None
+        if donnees:
+            film._flux = livres.flux_memoire(donnees)       # même durée de vie que l'animation
+            film.setDevice(film._flux.device())
+        else:
+            film.setFileName(chemin)
         film.setCacheMode(QMovie.CacheMode.CacheNone)
         self.film = film
         self._premiere_image_film = True
@@ -795,7 +869,7 @@ class Liseuse(QWidget):
         film.start()
         if not film.isValid():
             self._arreter_film()
-            self.vue.vider(f"Impossible de lire « {os.path.basename(chemin)} ».")
+            self.vue.vider(f"Impossible de lire « {livres.nom_affiche(chemin)} ».")
 
     def _image_film(self, _n):
         if self.film is None:
@@ -812,7 +886,8 @@ class Liseuse(QWidget):
         if self.film is not None:
             self.film.stop()
             self.film.frameChanged.disconnect(self._image_film)
-            self.film.setFileName("")       # ferme le fichier tout de suite (sinon : à la destruction)
+            if self.film.fileName():
+                self.film.setFileName("")   # ferme le fichier tout de suite (sinon : à la destruction)
             self.film.deleteLater()
             self.film = None
 
@@ -865,16 +940,36 @@ class Liseuse(QWidget):
             actions.copier_image(self.vue.image)
             self.notifier("Image copiée dans le presse-papiers.")
 
-    def copier_fichier(self):
+    def _fichier(self) -> str | None:
+        """Le fichier à envoyer ou à ouvrir ailleurs ; pour une page de livre, une copie de la page."""
+        chemin = self._chemin()
+        if chemin is None:
+            return None
+        try:
+            return livres.exporter(chemin)
+        except OSError:
+            self.notifier("Impossible d'extraire cette page.")
+            return None
+
+    def _avec_fichier(self, action):
+        chemin = self._fichier()
+        return action(chemin) if chemin else None
+
+    def _afficher_dans_dossier(self):
         if self._chemin():
-            actions.copier_fichier(self._chemin())
+            actions.afficher_dans_dossier(livres.fichier_reel(self._chemin()))
+
+    def copier_fichier(self):
+        chemin = self._fichier()
+        if chemin:
+            actions.copier_fichier(chemin)
             self.notifier("Fichier copié : collez-le (Ctrl+V) dans Discord, un mail, un dossier…")
 
     def imprimer(self, apercu: bool = False):
         """Ctrl+P : impression ; apercu=True : aperçu avant impression (Ctrl+Maj+P)."""
         if self.vue.image is not None:
             from . import impression
-            impression.imprimer(self.vue.image, self, os.path.basename(self._chemin() or ""), self.config, apercu)
+            impression.imprimer(self.vue.image, self, livres.nom_affiche(self._chemin() or ""), self.config, apercu)
 
     def mise_en_page(self):
         from . import impression
@@ -898,13 +993,14 @@ class Liseuse(QWidget):
             m.addAction("Aucune image").setEnabled(False)
             return m
         m.addAction("Envoyer par e-mail (Outlook, Thunderbird…)",
-                    lambda: self.notifier(actions.envoyer_mail(chemin), 5000))
-        m.addAction("Envoyer sur Discord", lambda: self.notifier(actions.envoyer_discord(chemin), 5000))
+                    lambda: self._avec_fichier(lambda f: self.notifier(actions.envoyer_mail(f), 5000)))
+        m.addAction("Envoyer sur Discord", 
+                    lambda: self._avec_fichier(lambda f: self.notifier(actions.envoyer_discord(f), 5000)))
         m.addSeparator()
         m.addAction("Copier le fichier (à coller dans n'importe quelle appli)\tCtrl+Maj+C", self.copier_fichier)
         m.addAction("Copier l'image\tCtrl+C", self.copier_image)
         m.addSeparator()
-        m.addAction("Afficher dans le dossier\tCtrl+E", lambda: actions.afficher_dans_dossier(chemin))
+        m.addAction("Afficher dans le dossier\tCtrl+E", self._afficher_dans_dossier)
         return m
 
     def _menu_options(self) -> QMenu:
@@ -918,7 +1014,7 @@ class Liseuse(QWidget):
         a = m.addAction("Ajuster la fenêtre à la taille de l'image\tW", self.ajuster_fenetre)
         a.setEnabled(image and not self.fige and not self.plein_ecran)
         m.addSeparator()
-        m.addAction("Ouvrir une image…\tCtrl+O", self.dialogue_ouvrir)
+        m.addAction("Ouvrir une image ou un livre…\tCtrl+O", self.dialogue_ouvrir)
         m.addAction("Ouvrir des dossiers (sous-dossiers compris)…\tCtrl+Maj+O", self.dialogue_dossier)
         m.addAction("Composer une sélection de dossiers (plusieurs disques)…", self.dialogue_selection_dossiers)
         if self.racines and self._chemin():
@@ -938,14 +1034,13 @@ class Liseuse(QWidget):
         avec.setEnabled(chemin is not None)
         apps = actions.applications_detectees() + [a for a in self.config.applications if a.get("chemin")]
         for a in apps:
-            avec.addAction(a["nom"], lambda a=a: actions.ouvrir_avec(a["chemin"], chemin)
-                           or self.notifier(f"Impossible de lancer {a['nom']}."))
+            avec.addAction(a["nom"], lambda a=a: self._avec_fichier(
+                lambda f: actions.ouvrir_avec(a["chemin"], f) or self.notifier(f"Impossible de lancer {a['nom']}.")))
         avec.addSeparator()
-        avec.addAction("Autre application…", lambda: actions.ouvrir_avec_choix_systeme(chemin))
+        avec.addAction("Autre application…", lambda: self._avec_fichier(actions.ouvrir_avec_choix_systeme))
         avec.addAction("Ajouter un logiciel à cette liste…", self.ouvrir_configuration)
 
-        m.addAction("Afficher dans le dossier\tCtrl+E",
-                    lambda: actions.afficher_dans_dossier(chemin)).setEnabled(chemin is not None)
+        m.addAction("Afficher dans le dossier\tCtrl+E", self._afficher_dans_dossier).setEnabled(chemin is not None)
         m.addAction("Copier l'image\tCtrl+C", self.copier_image).setEnabled(self.vue.image is not None)
         imp = m.addMenu("Imprimer")
         imp.setEnabled(self.vue.image is not None)
@@ -954,7 +1049,7 @@ class Liseuse(QWidget):
         imp.addAction("Mise en page (papier, orientation, marges)…", self.mise_en_page)
         m.addSeparator()
         m.addAction("Supprimer (mettre à la corbeille)\tSuppr", lambda: self.supprimer()) \
-            .setEnabled(chemin is not None)
+            .setEnabled(chemin is not None and not livres.est_page(chemin))
         m.addSeparator()
         m.addAction(("Mode fenêtré" if self.plein_ecran else "Plein écran") + "\tF11", self.basculer_plein_ecran)
         a = m.addAction("Épingler au premier plan\tT", self.basculer_epingle)
@@ -998,7 +1093,7 @@ class Liseuse(QWidget):
 
         def sous_menu(nom_affiche: str, dossier: str | None):
             liste = self.config.liste_favoris(dossier)
-            existants = [p for p in liste if os.path.isfile(p)]
+            existants = [p for p in liste if livres.existe(p)]
             sm = fav.addMenu(f"{nom_affiche}  ({len(existants)})")
             sm.addAction("Parcourir ce dossier", lambda: self.ouvrir_favoris(None, dossier)) \
                 .setEnabled(bool(existants))
@@ -1008,7 +1103,7 @@ class Liseuse(QWidget):
             if existants:
                 sm.addSeparator()
                 for p in existants[-25:][::-1]:
-                    sm.addAction(os.path.basename(p), lambda p=p: self.ouvrir_favoris(p, dossier)).setToolTip(p)
+                    sm.addAction(livres.nom_affiche(p), lambda p=p: self.ouvrir_favoris(p, dossier)).setToolTip(p)
             sm.addSeparator()
             sm.addAction("Vider les favoris…" if dossier is None else "Vider ce dossier…",
                          lambda: self._vider_favoris(dossier)).setEnabled(bool(liste))
@@ -1022,7 +1117,7 @@ class Liseuse(QWidget):
         fav.addSeparator()
         fav.addAction("Nouveau dossier de favoris…", lambda: self._nouveau_dossier_favoris(ajouter=False))
         tous = self.config.favoris + [p for l in self.config.dossiers_favoris.values() for p in l]
-        if any(not os.path.isfile(p) for p in tous):
+        if any(not livres.existe(p) for p in tous):
             fav.addAction("Oublier les favoris introuvables", self._nettoyer_favoris)
         return fav
 
@@ -1101,9 +1196,9 @@ class Liseuse(QWidget):
             f._maj_favori()
 
     def _nettoyer_favoris(self):
-        self.config.favoris = [f for f in self.config.favoris if os.path.isfile(f)]
+        self.config.favoris = [f for f in self.config.favoris if livres.existe(f)]
         for nom, liste in self.config.dossiers_favoris.items():
-            self.config.dossiers_favoris[nom] = [f for f in liste if os.path.isfile(f)]
+            self.config.dossiers_favoris[nom] = [f for f in liste if livres.existe(f)]
         self.config.enregistrer()
 
     # ---------------------------------------------------------------- plusieurs fenêtres
@@ -1111,10 +1206,8 @@ class Liseuse(QWidget):
         if self.gestion is None:
             return
         if choisir:
-            motifs = " ".join("*" + e for e in sorted(EXTENSIONS))
             depart = os.path.dirname(self._chemin()) if self._chemin() else self.config.dernier_dossier
-            chemin, _ = QFileDialog.getOpenFileName(self, "Ouvrir dans une nouvelle fenêtre", depart,
-                                                    f"Images ({motifs});;Tous les fichiers (*)")
+            chemin, _ = QFileDialog.getOpenFileName(self, "Ouvrir dans une nouvelle fenêtre", depart, FILTRES)
             if not chemin:
                 return
         f = self.gestion.nouvelle_fenetre(chemin, depuis=self)
@@ -1127,6 +1220,9 @@ class Liseuse(QWidget):
     def supprimer(self, chemin: str | None = None, parent: QWidget | None = None) -> bool:
         """Met l'image à la corbeille (récupérable), puis passe à la suivante."""
         chemin = chemin or self._chemin()
+        if chemin and livres.est_page(chemin):
+            self.notifier("C'est une page d'un livre : elle ne peut pas être supprimée seule.")
+            return False
         if not chemin or not os.path.exists(chemin):
             return False
         parent = parent or self
@@ -1194,7 +1290,14 @@ class Liseuse(QWidget):
     def mosaique_dossier(self):
         """Toutes les images du dossier (ou du dossier de favoris) en mosaïque plein écran."""
         if len(self.chemins) < 2:
-            self.notifier("Une seule image dans ce dossier.")
+            self.notifier("Une seule page dans ce livre." if self.livre else "Une seule image dans ce dossier.")
+            return
+        if self.livre is not None and not self.livre.complet():
+            # la mosaïque a besoin des proportions de toutes les pages : on attend la fin du déballage
+            if not self._mosaique_attendue:
+                self._mosaique_attendue = True
+                self.notifier("Préparation des pages…", 60000)
+                self._attendre_livre(self.livre)
             return
         from .mosaique_dossier import MosaiqueDossier
 
@@ -1206,6 +1309,17 @@ class Liseuse(QWidget):
         if self.film is not None:
             self.film.setPaused(True)        # cachée derrière la mosaïque : inutile de l'animer
         mos.montrer()
+
+    def _attendre_livre(self, livre: livres.Livre):
+        if self.livre is not livre or not self.isVisible():        # autre chose a été ouvert
+            self._mosaique_attendue = False
+            self.toast.hide()
+        elif livre.complet():
+            self._mosaique_attendue = False
+            self.toast.hide()
+            self.mosaique_dossier()
+        else:
+            QTimer.singleShot(60, self, lambda: self._attendre_livre(livre))
 
     def reprendre_film(self):
         if self.film is not None and not self.isMinimized():
@@ -1428,6 +1542,9 @@ class Liseuse(QWidget):
 
     def closeEvent(self, e):
         self.images.proteger(getattr(self, "_protege", None), None)
+        self._demande_livre += 1
+        self.livre = None
+        livres.liberer()                        # le fichier du livre est rendu (déplaçable, supprimable)
         mos = getattr(self, "_mosaique_dossier", None)
         if mos is not None:
             try:

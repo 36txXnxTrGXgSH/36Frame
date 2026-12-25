@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 
 from PySide6.QtCore import (QEasingCurve, QPoint, QPointF, QPropertyAnimation, QRectF, QSize, Qt,
                             QTimer, QVariantAnimation, Signal)
@@ -11,6 +10,7 @@ from PySide6.QtWidgets import (QGraphicsDropShadowEffect, QGraphicsOpacityEffect
                                QVBoxLayout, QWidget)
 
 from .icones import icone
+from .livres import nom_affiche
 
 CELLULE = 46          # largeur d'une miniature + espacement
 VIGNETTE = 40
@@ -176,7 +176,7 @@ class BandeMiniatures(QWidget):
             self._survol = i
             self.update()
             if i >= 0:
-                QToolTip.showText(e.globalPosition().toPoint(), os.path.basename(self.chemins[i])
+                QToolTip.showText(e.globalPosition().toPoint(), nom_affiche(self.chemins[i])
                                   + "\nClic molette : nouvelle fenêtre", self)
             else:
                 QToolTip.hideText()

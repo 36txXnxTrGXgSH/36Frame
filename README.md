@@ -1,7 +1,7 @@
 # 36Frame
 
 Liseuse d'images pour **Windows et Linux**, inspirée de Picasa : photos (JPEG, PNG, BMP, TIFF…),
-**GIF et WebP animés**, AVIF/PSD via Pillow. La vidéo est prévue (voir plus bas).
+**GIF et WebP animés**, AVIF/PSD via Pillow, et **livres** : BD (CBZ, CBR, CB7, CBT), PDF, EPUB, FB2. La vidéo est prévue (voir plus bas).
 
 Python 3 + PySide6 (Qt 6). En français, réalisé avec Claude.
 
@@ -197,6 +197,21 @@ seul le sujet reste visible, posé sur ce qui se trouve derrière (bureau, autre
 fenêtre reste déplaçable en cliquant n'importe où. Configuration > « Images détourées » : voir derrière
 (par défaut), fond de la fenêtre, ou damier. En plein écran, le fond assombri reste affiché.
 
+**Livres et BD** : un livre s'ouvre comme un dossier, chaque page est une image (miniatures, zoom, diaporama,
+plein écran, `Ctrl+G` pour voir toutes les pages en mosaïque, favoris sur une page).
+
+| Format | Lecture |
+|---|---|
+| `.cbz` `.cbr` `.cb7` `.cbt` (et `.zip` `.rar` `.7z` `.tar`) | pages dans l'ordre naturel (« page2 » avant « page10 ») ; le vrai format est reconnu au contenu, même si l'extension est fausse |
+| `.pdf` | moteur PDF de Windows 10/11 (pas disponible sous Linux) |
+| `.epub` | BD et mangas : les planches ; romans : texte mis en pages (police et mise en page simplifiées) |
+| `.fb2`, `.fb2.zip` | texte mis en pages, avec images |
+
+Rien à installer : RAR et 7z sont lus par la bibliothèque libarchive fournie avec Windows (sous Linux : paquet
+`libarchive13` ou `libarchive`). Les CBR / CB7 / CBT sont déballés une seule fois, en arrière-plan, dans un fichier temporaire effacé à
+la fermeture. Un livre n'est jamais modifié, et `Suppr` sur une page est sans effet. « Partager », « Copier le fichier » et « Ouvrir avec » portent sur une copie de la page affichée.
+Non lus : livres protégés par mot de passe ou DRM, MOBI / AZW (Kindle), DjVu, CBA.
+
 **Partager** : e-mail avec pièce jointe (Outlook classique, Thunderbird, `xdg-email` sous Linux ;
 sinon le fichier est copié et un message vierge s'ouvre), Discord (fichier copié + Discord ouvert,
 il reste à faire Ctrl+V), copier le fichier ou l'image, afficher dans le dossier.
@@ -206,7 +221,7 @@ il reste à faire Ctrl+V), copier le fichier ou l'image, afficher dans le dossie
 application… »), imprimer (aperçu, mise en page), configuration.
 
 **Visionneuse par défaut (Windows)** : Configuration > « Visionneuse par défaut de Windows » (ou menu ▾) :
-cocher les types d'images (27 formats : JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, PSD, TGA, SVG…),
+cocher les types (images : JPEG, PNG, WebP, AVIF, GIF, BMP, TIFF, ICO, PSD, TGA, SVG… ; livres : CBZ, CBR, CB7, CBT, et EPUB, FB2, PDF si vous le voulez),
 puis « Définir 36Frame par défaut… ». 36Frame se déclare (registre de l'utilisateur, sans droits
 administrateur — marche aussi avec la version portable) et ouvre Paramètres > Applications par défaut >
 36Frame, où il reste à cliquer sur **Définir par défaut** : Windows interdit à un programme de le faire
@@ -228,9 +243,13 @@ La rotation est un affichage : le fichier n'est jamais modifié.
 | `frame36/vue.py` | dessin de l'image, zoom, déplacement, rotation, gestes souris |
 | `frame36/barre.py` | barre d'outils, bande de miniatures, boutons de fenêtre |
 | `frame36/chargement.py` | liste du dossier, décodage en arrière-plan, cache, miniatures |
+| `frame36/livres.py`, `pdf_windows.py` | livres et BD : archives, EPUB, FB2, PDF |
 | `frame36/actions.py` | partage, ouvrir avec, impression |
 | `frame36/dialogue_config.py`, `config.py` | configuration |
 | `frame36/icones.py` | icônes dessinées (aucun fichier image) |
+
+Essais : `.venv\Scripts\python.exe -m unittest discover -s tests` (livres), et `tests/essai_*.py` (fenêtre, gestes,
+mosaïque ; à lancer un par un).
 
 ## Vidéo (à venir)
 

@@ -222,7 +222,7 @@ class DialogueConfig(QDialog):
         if associations.disponible():
             g6 = QGroupBox("Visionneuse par défaut de Windows")
             v6 = QVBoxLayout(g6)
-            info = QLabel("Cochez les types d'images à ouvrir avec 36Frame. Windows demande ensuite une "
+            info = QLabel("Cochez les types de fichiers à ouvrir avec 36Frame. Windows demande ensuite une "
                           "dernière validation : sur la page qui s'ouvre, cliquez sur « Définir par défaut ».")
             info.setWordWrap(True)
             self.extensions = QListWidget()

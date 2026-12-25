@@ -26,11 +26,14 @@ GROUPES = {
                (".tif", "TIFF"), (".tiff", "TIFF")],
     "Animations": [(".gif", "GIF")],
     "Icônes": [(".ico", "Icône"), (".cur", "Curseur"), (".icns", "Icône macOS")],
+    "Livres et BD": [(".cbz", "BD"), (".cbr", "BD"), (".cb7", "BD"), (".cbt", "BD"),
+                     (".epub", "EPUB"), (".fb2", "FictionBook"), (".pdf", "PDF")],
     "Autres": [(".tga", "Targa"), (".psd", "Photoshop (aplati)"), (".dds", "DirectDraw"), (".jp2", "JPEG 2000"),
                (".pcx", "PCX"), (".ppm", "Netpbm"), (".pgm", "Netpbm"), (".pbm", "Netpbm"),
                (".xbm", "X Bitmap"), (".xpm", "X Pixmap"), (".wbmp", "WBMP"), (".svg", "SVG")],
 }
-PAR_DEFAUT = {".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".webp", ".avif", ".bmp", ".gif", ".tif", ".tiff"}
+PAR_DEFAUT = {".jpg", ".jpeg", ".jpe", ".jfif", ".png", ".webp", ".avif", ".bmp", ".gif", ".tif", ".tiff",
+              ".cbz", ".cbr", ".cb7", ".cbt"}      # EPUB et PDF : à cocher soi-même
 TOUTES = [e for g in GROUPES.values() for e, _ in g]
 
 
