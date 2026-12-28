@@ -42,7 +42,7 @@ rm -rf "$PAQUET"
 mkdir -p "$PAQUET"
 cp -r build/linux/dist/36Frame "$PAQUET/programme"
 cp assets/36frame.png "$PAQUET/"
-cp Linux/installer-linux.sh Linux/36frame.desktop Linux/LISEZ-MOI.txt THIRD_PARTY_NOTICES.md "$PAQUET/"
+cp Linux/installer-linux.sh Linux/36frame.desktop Linux/LISEZ-MOI.txt THIRD_PARTY_NOTICES.md LICENSE "$PAQUET/"
 tar -czf "$SORTIE/36Frame-$VERSION-linux-x86_64.tar.gz" -C build/linux "36Frame-$VERSION"
 
 echo "== AppImage =="

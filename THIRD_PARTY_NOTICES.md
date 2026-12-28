@@ -1,7 +1,8 @@
 # Composants tiers inclus dans 36Frame
 
 Les exécutables de 36Frame (installateur, versions portables, AppImage) contiennent les composants
-suivants. Ils restent sous leur propre licence.
+suivants. Ils restent sous leur propre licence. 36Frame, lui, est un logiciel propriétaire, tous droits
+réservés : voir [LICENSE](LICENSE).
 
 | Composant | Rôle | Licence | Source |
 |---|---|---|---|
@@ -26,4 +27,5 @@ Qt et PySide6 sont utilisés sans modification, sous forme de **bibliothèques s
 - vous pouvez remplacer ces bibliothèques par une autre version compatible : la version installée
   (et la version portable « rapide ») les contient en fichiers séparés ; le code de 36Frame est
   publié dans ce dépôt, et `compiler.ps1` / `Linux/construire-linux.sh` permettent de refabriquer le
-  programme avec la version de votre choix (`requirements.txt`).
+  programme avec la version de votre choix (`requirements.txt`), ce que la licence de 36Frame permet
+  pour votre propre usage.

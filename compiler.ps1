@@ -51,7 +51,7 @@ $env:MODE = "dossier"; $env:NOM = "36Frame-Portable"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller (portable dossier) a echoue." }
 $zip = Join-Path $PSScriptRoot "Portable\36Frame-Portable-rapide.zip"
 if (Test-Path $zip) { [IO.File]::Delete($zip) }
-Copy-Item THIRD_PARTY_NOTICES.md "build\portable-dossier\36Frame-Portable\" -Force
+Copy-Item THIRD_PARTY_NOTICES.md, LICENSE "build\portable-dossier\36Frame-Portable\" -Force
 Compress-Archive -Path "build\portable-dossier\36Frame-Portable" -DestinationPath $zip -CompressionLevel Optimal
 Remove-Item Env:MODE, Env:NOM
 $setup = Join-Path $PSScriptRoot "dist\36Frame-Setup-$version.exe"

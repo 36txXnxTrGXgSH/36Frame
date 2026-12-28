@@ -1,0 +1,21 @@
+36Frame
+Copyright (c) 2026 36txXnxTrGXgSH. Tous droits réservés. All rights reserved.
+
+Ce logiciel, son code source et sa documentation sont la propriété exclusive de
+leur auteur. Sauf autorisation écrite préalable de l'auteur, il est interdit de
+les modifier, de les adapter, de les redistribuer, de les vendre, de les concéder
+en sous-licence ou d'en créer des œuvres dérivées.
+
+L'auteur autorise uniquement le téléchargement des versions publiées et leur
+utilisation, gratuite et sans modification, à des fins personnelles.
+
+LE LOGICIEL EST FOURNI « EN L'ÉTAT », SANS GARANTIE D'AUCUNE SORTE. L'AUTEUR NE
+PEUT ÊTRE TENU RESPONSABLE D'AUCUN DOMMAGE LIÉ À SON UTILISATION.
+
+Composants tiers : ils restent soumis à leurs propres licences et ne sont pas
+couverts par ce texte. Voir THIRD_PARTY_NOTICES.md.
+
+Qt et PySide6 (LGPL v3) : rien dans ce texte ne limite les droits que cette
+licence vous donne. Vous pouvez modifier ces bibliothèques, les remplacer dans
+36Frame, refabriquer 36Frame avec elles pour votre propre usage et faire
+l'ingénierie inverse nécessaire à la mise au point de ces modifications.

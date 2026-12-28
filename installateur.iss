@@ -44,6 +44,7 @@ Name: "bureau"; Description: "Creer un raccourci sur le bureau"; Flags: unchecke
 [Files]
 Source: "dist\36Frame\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\36Frame"; Filename: "{app}\36Frame.exe"

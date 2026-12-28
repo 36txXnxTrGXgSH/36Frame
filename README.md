@@ -256,3 +256,10 @@ mosaïque ; à lancer un par un).
 La vue n'affiche que des `QImage`. Pour la vidéo : `QMediaPlayer` + `QVideoSink`, dont chaque
 `videoFrameChanged` donne une image (`frame.toImage()`) passée à `Vue.definir_image(..., nouvelle=False)`
 comme pour les GIF, plus une barre de lecture. Il faudra le paquet `PySide6-Addons` (QtMultimedia).
+
+## Licence
+
+**Logiciel propriétaire, tous droits réservés** : voir [LICENSE](LICENSE). L'utilisation personnelle et
+gratuite des versions publiées est autorisée ; modifier, redistribuer ou vendre l'application ou son code
+demande l'accord écrit de l'auteur. Les composants tiers gardent leurs licences :
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
